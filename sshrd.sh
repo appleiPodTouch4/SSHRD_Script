@@ -52,32 +52,32 @@ backup_activation() {
         sleep .1
     fi
     "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-    if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+    if ! $ssh "test -e /mnt2/tmp"; then
+        $ssh "/usr/bin/mount_filesystems || true"
     fi
-    ramdisk_version=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/sw_vers -productVersion")
+    ramdisk_version=$($ssh "/usr/bin/sw_vers -productVersion")
     ramdisk_major_version=${ramdisk_version%%.*}
     if [ "$ramdisk_major_version" -ge 15 ]; then
-        serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/mnt1/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+        serial_number=$($ssh "/mnt1/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
     else
-        serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+        serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
     fi
     if [ -s saved/activation_records/$serial_number/*_record.plist ] || [ -s saved/activation_records/$serial_number/com.apple.commcenter.device_specific_nobackup.plist ] || [ -s saved/activation_records/$serial_number/IC-Info.sisv ]; then
         echo_warn "Activation files exist, proceeding will overwrite previous files"; pause
     fi
     mkdir -p saved/activation_records/$serial_number
-    if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no "root@127.0.0.1:/mnt2/containers/Data/System/*/Library/activation_records/*_record.plist" saved/activation_records/$serial_number > /dev/null 2>&1 || true    # Generally activation_record.plist, sometimes pod_record.plist
+    if $ssh "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"; then
+        $scp "root@127.0.0.1:/mnt2/containers/Data/System/*/Library/activation_records/*_record.plist" saved/activation_records/$serial_number > /dev/null 2>&1 || true    # Generally activation_record.plist, sometimes pod_record.plist
     else
         echo_error "activation_record.plist not found on device"
     fi
-    if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist saved/activation_records/$serial_number || true
+    if $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"; then
+        $scp root@127.0.0.1:/mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist saved/activation_records/$serial_number || true
     else
         echo_error "com.apple.commcenter.device_specific_nobackup.plist not found on device"
     fi
-    if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv saved/activation_records/$serial_number || true
+    if $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+        $scp root@127.0.0.1:/mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv saved/activation_records/$serial_number || true
         if [ ! -s saved/activation_records/$serial_number/IC-Info.sisv ]; then
             echo_error "IC-Info.sisv is currently undownloadable, delete /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv, reboot to lock screen, this will generate a downloadable IC-Info.sisv, boot SSH ramdisk and try again"
         fi
@@ -91,8 +91,8 @@ backup_activation() {
     fi
     
     # Obtain previous phone number from com.apple.commcenter.plist, requires plistutil installed on Linux
-    if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.plist"; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt2/wireless/Library/Preferences/com.apple.commcenter.plist . > /dev/null 2>&1 || true
+    if $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.plist"; then
+        $scp root@127.0.0.1:/mnt2/wireless/Library/Preferences/com.apple.commcenter.plist . > /dev/null 2>&1 || true
         if [ "$(uname)" = 'Darwin' ]; then
             /usr/bin/plutil -convert xml1 com.apple.commcenter.plist > /dev/null 2>&1 || true
         elif command -v plistutil > /dev/null 2>&1; then
@@ -125,15 +125,15 @@ restore_activation() {
         sleep .1
     fi
     "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-    if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+    if ! $ssh "test -e /mnt2/tmp"; then
+        $ssh "/usr/bin/mount_filesystems || true"
     fi
-    ramdisk_version=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/sw_vers -productVersion")
+    ramdisk_version=$($ssh "/usr/bin/sw_vers -productVersion")
     ramdisk_major_version=${ramdisk_version%%.*}
     if [ "$ramdisk_major_version" -ge 15 ]; then
-        serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/mnt1/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+        serial_number=$($ssh "/mnt1/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
     else
-        serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+        serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
     fi
     if [ ! -e saved/activation_records/$serial_number ]; then
         echo_error "Activation files not found in saved/activation_records"
@@ -146,33 +146,33 @@ restore_activation() {
     if [ ! -s saved/activation_records/$serial_number/*_record.plist ]; then
         echo_error "activation_record.plist not found in saved/activation_records/$serial_number"
     else
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no saved/activation_records/$serial_number/*_record.plist root@127.0.0.1:/mnt2/tmp
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no 'mkdir -p "$(find /mnt2/containers/Data/System -type d -name internal)"/../activation_records'
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/tmp/*_record.plist /mnt2/containers/Data/System/*/Library/activation_records"
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 666 /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:nobody /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
+        $scp saved/activation_records/$serial_number/*_record.plist root@127.0.0.1:/mnt2/tmp
+        $ssh 'mkdir -p "$(find /mnt2/containers/Data/System -type d -name internal)"/../activation_records'
+        $ssh "mv -vf /mnt2/tmp/*_record.plist /mnt2/containers/Data/System/*/Library/activation_records"
+        $ssh "chmod 666 /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
+        $ssh "/usr/sbin/chown mobile:nobody /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
     fi
     if [ ! -s saved/activation_records/$serial_number/com.apple.commcenter.device_specific_nobackup.plist ]; then
         echo_error "com.apple.commcenter.device_specific_nobackup.plist not found in saved/activation_records/$serial_number"
     else
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no saved/activation_records/$serial_number/com.apple.commcenter.device_specific_nobackup.plist root@127.0.0.1:/mnt2/tmp
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/tmp/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+        $scp saved/activation_records/$serial_number/com.apple.commcenter.device_specific_nobackup.plist root@127.0.0.1:/mnt2/tmp
+        $ssh "mv -vf /mnt2/tmp/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
+        $ssh "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+        $ssh "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
     fi
     if [ ! -s saved/activation_records/$serial_number/IC-Info.sisv ]; then
         echo_error "IC-Info.sisv not found in saved/activation_records/$serial_number"
     else
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no saved/activation_records/$serial_number/IC-Info.sisv root@127.0.0.1:/mnt2/tmp
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/tmp/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/tmp/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/tmp/IC-Info.sisv /mnt2/mobile/Media/Downloads; mv -vf /mnt2/mobile/Media/Downloads/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"    # For iOS 17+
+        $scp saved/activation_records/$serial_number/IC-Info.sisv root@127.0.0.1:/mnt2/tmp
+        $ssh "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+        $ssh "mv -vf /mnt2/tmp/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes || true"
+        if $ssh "test -f /mnt2/tmp/IC-Info.sisv"; then
+            $ssh "mv -vf /mnt2/tmp/IC-Info.sisv /mnt2/mobile/Media/Downloads; mv -vf /mnt2/mobile/Media/Downloads/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"    # For iOS 17+
         fi
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+        $ssh "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+        $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
     fi
-    if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+    if $ssh "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist" && $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
         echo_text "Activation files restored to device"
     else
         echo_error "Failed to restore one or more activation files, please check saved/activation_records/$serial_number folder and these paths on device:"
@@ -180,8 +180,8 @@ restore_activation() {
         echo_code "/mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
         echo_code "/mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
     fi
-    if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/Caches/com.apple.MobileGestalt.plist"; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -key CacheExtra -key a6vjPkzcRjrsXmniFsm0dg -true /mnt2/mobile/Library/Caches/com.apple.MobileGestalt.plist"    # 9.3-10.1.1 do not recognize activation_record.plist, this is to hacktivate 10.0-10.1.1
+    if $ssh "test -f /mnt2/mobile/Library/Caches/com.apple.MobileGestalt.plist"; then
+        $ssh "/usr/bin/plutil -key CacheExtra -key a6vjPkzcRjrsXmniFsm0dg -true /mnt2/mobile/Library/Caches/com.apple.MobileGestalt.plist"    # 9.3-10.1.1 do not recognize activation_record.plist, this is to hacktivate 10.0-10.1.1
     fi
     killall iproxy > /dev/null 2>&1 || true
     if [ "$(uname)" = 'Linux' ]; then
@@ -198,8 +198,8 @@ backup_activation_ios789() {
         sleep .1
     fi
     "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-    "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-    "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
+    $ssh "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+    $scp root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
     if [ ! -s SystemVersion.plist ]; then
         echo_error "Failed to mount filesystems as HFS+, probably iOS 10.3+, backup/restore activation files as usual and do not use this option"
         killall iproxy > /dev/null 2>&1 || true
@@ -227,24 +227,24 @@ backup_activation_ios789() {
         exit
     elif [ "$device_major_version" -eq 9 ] && [ "$device_minor_version" -eq 3 ]; then
         echo_warn "On 9.3.x activation_record.plist won't be recognized, you will need to hacktivate the device later, do not proceed if this is not what you expected"; pause
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist /mnt2/mobile/Media || true"
+        $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+        if $ssh "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"; then
+            $ssh "mv -v /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist /mnt2/mobile/Media || true"
         else
             echo_error "activation_record.plist not found on device"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media || true"
+        if $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"; then
+            $ssh "mv -v /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media || true"
         else
             echo_error "com.apple.commcenter.device_specific_nobackup.plist not found on device"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv /mnt2/mobile/Media || true"
+        if $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+            $ssh "mv -v /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv /mnt2/mobile/Media || true"
         else
             echo_error "IC-Info.sisv not found on device"
         fi
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 777 /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media/IC-Info.sisv || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/*_record.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
+        $ssh "chmod 777 /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media/IC-Info.sisv || true"
+        if $ssh "test -f /mnt2/mobile/Media/*_record.plist" && $ssh "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist" && $ssh "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
             echo_text "Activation files moved to /private/var/mobile/Media on device, and can be accessed in normal mode using iDescriptor"
         else
             echo_error "Failed to move one or more activation files, make sure device is activated properly"
@@ -254,24 +254,24 @@ backup_activation_ios789() {
             sudo killall usbmuxd > /dev/null 2>&1 || true
         fi
     elif [ "$device_major_version" -eq 9 ] && [ "$device_minor_version" -le 2 ] || [ "$device_major_version" -eq 8 ]; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/mad/activation_records/*_record.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/mobile/Library/mad/activation_records/*_record.plist /mnt2/mobile/Media || true"
+        $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+        if $ssh "test -f /mnt2/mobile/Library/mad/activation_records/*_record.plist"; then
+            $ssh "mv -v /mnt2/mobile/Library/mad/activation_records/*_record.plist /mnt2/mobile/Media || true"
         else
             echo_error "activation_record.plist not found on device"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media || true"
+        if $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"; then
+            $ssh "mv -v /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media || true"
         else
             echo_error "com.apple.commcenter.device_specific_nobackup.plist not found on device"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv /mnt2/mobile/Media || true"
+        if $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+            $ssh "mv -v /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv /mnt2/mobile/Media || true"
         else
             echo_error "IC-Info.sisv not found on device"
         fi
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 777 /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media/IC-Info.sisv || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/*_record.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
+        $ssh "chmod 777 /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/mobile/Media/IC-Info.sisv || true"
+        if $ssh "test -f /mnt2/mobile/Media/*_record.plist" && $ssh "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist" && $ssh "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
             echo_text "Activation files moved to /private/var/mobile/Media on device, and can be accessed in normal mode using iDescriptor"
         else
             echo_error "Failed to move one or more activation files, make sure device is activated properly"
@@ -281,20 +281,20 @@ backup_activation_ios789() {
             sudo killall usbmuxd > /dev/null 2>&1 || true
         fi
     elif [ "$device_major_version" -eq 7 ]; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/root/Library/Lockdown/activation_records/*_record.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/root/Library/Lockdown/activation_records/*_record.plist /mnt2/mobile/Media || true"
+        $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+        if $ssh "test -f /mnt2/root/Library/Lockdown/activation_records/*_record.plist"; then
+            $ssh "mv -v /mnt2/root/Library/Lockdown/activation_records/*_record.plist /mnt2/mobile/Media || true"
         else
             echo_error "activation_record.plist not found on device"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -v /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv /mnt2/mobile/Media || true"
+        if $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+            $ssh "mv -v /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv /mnt2/mobile/Media || true"
         else
             echo_error "IC-Info.sisv not found on device"
         fi
         echo_text "Skipping com.apple.commcenter.device_specific_nobackup.plist on iOS 7, as it does not contain kPostponementTicket"
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 777 /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Media/IC-Info.sisv || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/*_record.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
+        $ssh "chmod 777 /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Media/IC-Info.sisv || true"
+        if $ssh "test -f /mnt2/mobile/Media/*_record.plist" && $ssh "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
             echo_text "Activation files moved to /private/var/mobile/Media on device, and can be accessed in normal mode using iDescriptor"
         else
             echo_error "Failed to move one or more activation files, make sure device is activated properly"
@@ -321,8 +321,8 @@ restore_activation_ios789() {
         sleep .1
     fi
     "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-    "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-    "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
+    $ssh "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+    $scp root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
     if [ ! -s SystemVersion.plist ]; then
         echo_error "Failed to mount filesystems as HFS+, probably iOS 10.3+, backup/restore activation files as usual and do not use this option"
         killall iproxy > /dev/null 2>&1 || true
@@ -346,31 +346,31 @@ restore_activation_ios789() {
         exit
     # On 9.3.x activation_record.plist won't be recognized, to hacktivate device, add key a6vjPkzcRjrsXmniFsm0dg in CacheExtra item in com.apple.MobileGestalt.plist
     elif [ "$device_major_version" -eq 9 ] && [ "$device_minor_version" -eq 3 ]; then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/*_record.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no 'mkdir -p "$(find /mnt2/containers/Data/System -type d -name internal)"/../activation_records'
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/*_record.plist /mnt2/containers/Data/System/*/Library/activation_records"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 666 /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:nobody /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
+        $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+        if $ssh "test -f /mnt2/mobile/Media/*_record.plist"; then
+            $ssh 'mkdir -p "$(find /mnt2/containers/Data/System -type d -name internal)"/../activation_records'
+            $ssh "mv -vf /mnt2/mobile/Media/*_record.plist /mnt2/containers/Data/System/*/Library/activation_records"
+            $ssh "chmod 666 /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
+            $ssh "/usr/sbin/chown mobile:nobody /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist"
         else
             echo_error "activation_record.plist not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+        if $ssh "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist"; then
+            $ssh "mv -vf /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
+            $ssh "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+            $ssh "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
         else
             echo_error "com.apple.commcenter.device_specific_nobackup.plist not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+        if $ssh "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
+            $ssh "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
         else
             echo_error "IC-Info.sisv not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+        if $ssh "test -f /mnt2/containers/Data/System/*/Library/activation_records/*_record.plist" && $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
             echo_text "Activation files restored to device"
         else
             echo_error "Failed to restore one or more activation files, please import activation_record.plist, com.apple.commcenter.device_specific_nobackup.plist, IC-Info.sisv to /private/var/mobile/Media in normal mode"
@@ -381,31 +381,31 @@ restore_activation_ios789() {
             sudo killall usbmuxd > /dev/null 2>&1 || true
         fi
     elif ([ "$device_major_version" -eq 8 ] && [ "$device_minor_version" -ge 3 ]) || ([ "$device_major_version" -eq 9 ] && [ "$device_minor_version" -le 2 ]); then
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/*_record.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mkdir -p /mnt2/mobile/Library/mad/activation_records"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Library/mad/activation_records"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 666 /mnt2/mobile/Library/mad/activation_records/*_record.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:nobody /mnt2/mobile/Library/mad/activation_records/*_record.plist"
+        $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+        if $ssh "test -f /mnt2/mobile/Media/*_record.plist"; then
+            $ssh "mkdir -p /mnt2/mobile/Library/mad/activation_records"
+            $ssh "mv -vf /mnt2/mobile/Media/*_record.plist /mnt2/mobile/Library/mad/activation_records"
+            $ssh "chmod 666 /mnt2/mobile/Library/mad/activation_records/*_record.plist"
+            $ssh "/usr/sbin/chown mobile:nobody /mnt2/mobile/Library/mad/activation_records/*_record.plist"
         else
             echo_error "activation_record.plist not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+        if $ssh "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist"; then
+            $ssh "mv -vf /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
+            $ssh "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+            $ssh "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
         else
             echo_error "com.apple.commcenter.device_specific_nobackup.plist not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+        if $ssh "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
+            $ssh "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
         else
             echo_error "IC-Info.sisv not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/mad/activation_records/*_record.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+        if $ssh "test -f /mnt2/mobile/Library/mad/activation_records/*_record.plist" && $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
             echo_text "Activation files restored to device"
         else
             echo_error "Failed to restore one or more activation files, please import activation_record.plist, com.apple.commcenter.device_specific_nobackup.plist, IC-Info.sisv to /private/var/mobile/Media in normal mode"
@@ -416,23 +416,23 @@ restore_activation_ios789() {
         fi
     elif [ "$device_major_version" -eq 8 ] && [ "$device_minor_version" -le 2 ]; then
         echo_warn "Restoring activation_record.plist through SSH ramdisk is not supported on 64-bit iOS 7.0-8.2, which will cause bootloop, and DO NOT do this manually! Only com.apple.commcenter.device_specific_nobackup.plist and IC-Info.sisv will be restored"; pause
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+        $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+        if $ssh "test -f /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist"; then
+            $ssh "mv -vf /mnt2/mobile/Media/com.apple.commcenter.device_specific_nobackup.plist /mnt2/wireless/Library/Preferences"
+            $ssh "chmod 600 /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
+            $ssh "/usr/sbin/chown _wireless:_wireless /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist"
         else
             echo_error "com.apple.commcenter.device_specific_nobackup.plist not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+        if $ssh "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
+            $ssh "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
         else
             echo_error "IC-Info.sisv not found in /mnt2/mobile/Media"
         fi
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+        if $ssh "test -f /mnt2/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist" && $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
             echo_text "com.apple.commcenter.device_specific_nobackup.plist and IC-Info.sisv restored to device"
         else
             echo_error "Failed to restore one or more activation files, please import com.apple.commcenter.device_specific_nobackup.plist and IC-Info.sisv to /private/var/mobile/Media in normal mode"
@@ -443,17 +443,17 @@ restore_activation_ios789() {
         fi
     elif [ "$device_major_version" -eq 7 ]; then
         echo_warn "Restoring activation_record.plist through SSH ramdisk is not supported on 64-bit iOS 7.0-8.2, which will cause bootloop, and DO NOT do this manually! Only com.apple.commcenter.device_specific_nobackup.plist and IC-Info.sisv will be restored"; pause
-        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+        $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+        if $ssh "test -f /mnt2/mobile/Media/IC-Info.sisv"; then
+            $ssh "mkdir -p /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "mv -vf /mnt2/mobile/Media/IC-Info.sisv /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes"
+            $ssh "chmod 664 /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"
         else
             echo_error "IC-Info.sisv not found in /mnt2/mobile/Media"
         fi
         echo_text "Skipping com.apple.commcenter.device_specific_nobackup.plist on iOS 7, as it does not contain kPostponementTicket"
-        if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
+        if $ssh "test -f /mnt2/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv"; then
             echo_text "IC-Info.sisv restored to device"
         else
             echo_error "Failed to restore IC-Info.sisv, please import IC-Info.sisv to /private/var/mobile/Media in normal mode"
@@ -883,7 +883,7 @@ ramdisk_mode_menu() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no || true
+            $ssh || true
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -899,7 +899,7 @@ ramdisk_mode_menu() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            ramdisk_version=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "grep -A1 '<key>ProductVersion</key>' /System/Library/CoreServices/SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/'")
+            ramdisk_version=$($ssh "grep -A1 '<key>ProductVersion</key>' /System/Library/CoreServices/SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/'")
             ramdisk_major_version=${ramdisk_version%%.*}
             if [ "$ramdisk_major_version" -ge 16 ]; then
                 device=rdisk2
@@ -907,7 +907,7 @@ ramdisk_mode_menu() {
             else
                 device=rdisk1
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "cat /dev/$device" | dd of=dump.raw bs=256 count=$((0x4000))
+            $ssh "cat /dev/$device" | dd of=dump.raw bs=256 count=$((0x4000))
             "$(uname)"/"$(uname -m)"/img4tool --convert -s saved/shsh2/"$(date '+%Y-%m-%d_%H-%M-%S')".shsh2 dump.raw
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -930,9 +930,9 @@ ramdisk_mode_menu() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
+            $ssh "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+            $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+            $scp root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
             device_build_version=$(grep -A1 '<key>ProductBuildVersion</key>' SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/')
             device_version=$(grep -A1 '<key>ProductVersion</key>' SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/')
             device_major_version=$(echo "$device_version" | cut -d. -f1)
@@ -946,10 +946,10 @@ ramdisk_mode_menu() {
                 fi
                 exit
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "cp -vf /com.apple.springboard.plist /mnt1"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Library/Preferences/com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist.bak"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "ln -vs /com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "rm -f /mnt2/mobile/Library/SpringBoard/LockoutStateJournal.plist"
+            $ssh "cp -vf /com.apple.springboard.plist /mnt1"
+            $ssh "mv -vf /mnt2/mobile/Library/Preferences/com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist.bak"
+            $ssh "ln -vs /com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist"
+            $ssh "rm -f /mnt2/mobile/Library/SpringBoard/LockoutStateJournal.plist"
             echo_text "Now the device should get unlimited passcode attempts"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -965,9 +965,9 @@ ramdisk_mode_menu() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
+            $ssh "/sbin/mount_hfs /dev/disk0s1s1 /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+            $ssh "/sbin/mount_hfs /dev/disk0s1s2 /mnt2 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+            $scp root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
             device_build_version=$(grep -A1 '<key>ProductBuildVersion</key>' SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/')
             device_version=$(grep -A1 '<key>ProductVersion</key>' SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/')
             device_major_version=$(echo "$device_version" | cut -d. -f1)
@@ -981,12 +981,12 @@ ramdisk_mode_menu() {
                 fi
                 exit
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "cp -vf /com.apple.springboard.plist /mnt1"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -key SBDeviceWipeEnabled -true /mnt1/com.apple.springboard.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -key SBDeviceLockFailedAttempts -type int -value 10 /mnt1/com.apple.springboard.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv -vf /mnt2/mobile/Library/Preferences/com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist.bak"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "ln -vs /com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "rm -rf /mnt2/mobile/Library/SpringBoard/LockoutStateJournal.plist"
+            $ssh "cp -vf /com.apple.springboard.plist /mnt1"
+            $ssh "/usr/bin/plutil -key SBDeviceWipeEnabled -true /mnt1/com.apple.springboard.plist"
+            $ssh "/usr/bin/plutil -key SBDeviceLockFailedAttempts -type int -value 10 /mnt1/com.apple.springboard.plist"
+            $ssh "mv -vf /mnt2/mobile/Library/Preferences/com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist.bak"
+            $ssh "ln -vs /com.apple.springboard.plist /mnt2/mobile/Library/Preferences/com.apple.springboard.plist"
+            $ssh "rm -rf /mnt2/mobile/Library/SpringBoard/LockoutStateJournal.plist"
             echo_text "Reboot to lock screen, enter a wrong passcode to erase device"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1003,7 +1003,7 @@ ramdisk_mode_menu() {
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
             echo_text "/usr/sbin/nvram oblit-inprogress=5"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/nvram oblit-inprogress=5"
+            $ssh "/usr/sbin/nvram oblit-inprogress=5"
             echo_text "Device should show a progress bar and erase all data after rebooting. If selecting this option by mistake, SSH into device, run /usr/sbin/nvram -c"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1020,21 +1020,21 @@ ramdisk_mode_menu() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+            if ! $ssh "test -e /mnt2/tmp"; then
+                $ssh "/usr/bin/mount_filesystems || true"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no 'test -e "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"'; then
+            if ! $ssh 'test -e "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"'; then
                 echo_error "Tips app is not installed on device, cannot continue"; exit
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no 'mv -vn "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips_TROLLSTORE_BACKUP'
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no 'cp -v /usr/trollstore/PersistenceHelper "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips'
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no 'cp -v /usr/trollstore/trollstorehelper "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"'
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no 'chmod 755 "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/trollstorehelper'
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no '/usr/sbin/chown _installd:_installd "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips'
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no '/usr/sbin/chown root:wheel "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/trollstorehelper'
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no resources/TrollStore.tar root@127.0.0.1:/mnt2/tmp
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "mv /mnt2/tmp/TrollStore.tar /mnt2/mobile/Media"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Media/TrollStore.tar"
+            $ssh 'mv -vn "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips_TROLLSTORE_BACKUP'
+            $ssh 'cp -v /usr/trollstore/PersistenceHelper "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips'
+            $ssh 'cp -v /usr/trollstore/trollstorehelper "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"'
+            $ssh 'chmod 755 "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/trollstorehelper'
+            $ssh '/usr/sbin/chown _installd:_installd "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/Tips'
+            $ssh '/usr/sbin/chown root:wheel "$(find /mnt2/containers/Bundle/Application -type d -name Tips.app)"/trollstorehelper'
+            $scp resources/TrollStore.tar root@127.0.0.1:/mnt2/tmp
+            $ssh "mv /mnt2/tmp/TrollStore.tar /mnt2/mobile/Media"
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Media/TrollStore.tar"
             echo_text "TrollStore helper installed to Tips app"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1050,20 +1050,20 @@ ramdisk_mode_menu() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            ramdisk_version=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "grep -A1 '<key>ProductVersion</key>' /System/Library/CoreServices/SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/'")
+            ramdisk_version=$($ssh "grep -A1 '<key>ProductVersion</key>' /System/Library/CoreServices/SystemVersion.plist | grep '<string>' | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/'")
             ramdisk_major_version=${ramdisk_version%%.*}
             if [ "$ramdisk_major_version" -ge 16 ]; then
                 system_partition="/dev/disk1s1"
             else
                 system_partition="/dev/disk0s1s1"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_apfs "$system_partition" /mnt1 || true"
+            if ! $ssh "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
+                $ssh "/sbin/mount_apfs "$system_partition" /mnt1 || true"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs "$system_partition" /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+            if ! $ssh "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
+                $ssh "/sbin/mount_hfs "$system_partition" /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
+            $scp root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
             if [ ! -s SystemVersion.plist ]; then
                 echo_error "Unable to mount system partition, try using a higher ramdisk version"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1094,7 +1094,7 @@ ramdisk_mode_menu() {
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
             echo_text "/sbin/reboot"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/reboot"
+            $ssh "/sbin/reboot"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1129,7 +1129,7 @@ disk_utilities() {
             fi
             mkdir -p saved/disk
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+            serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
             if [ -s saved/disk/disk0_$serial_number.gz ]; then
                 echo_error "File exists, please rename or remove saved/disk/disk0_$serial_number.gz first"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1139,7 +1139,7 @@ disk_utilities() {
                 exit
             fi
             echo_text "Dumping /dev/disk0, this will take a long time"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "dd if=/dev/disk0 bs=64k | gzip -1 -" | dd of=saved/disk/disk0_$serial_number.gz bs=64k
+            $ssh "dd if=/dev/disk0 bs=64k | gzip -1 -" | dd of=saved/disk/disk0_$serial_number.gz bs=64k
             echo_text "/dev/disk0 dumped as saved/disk/disk0_$serial_number.gz"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1155,7 +1155,7 @@ disk_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+            serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
             if [ ! -s saved/disk/disk0_$serial_number.gz ]; then
                 echo_error "saved/disk/disk0_$serial_number.gz not found"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1165,7 +1165,7 @@ disk_utilities() {
                 exit
             fi
             echo_text "Restoring /dev/disk0, this will take a long time"
-            dd if=saved/disk/disk0_$serial_number.gz bs=64k | "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "gzip -d | dd of=/dev/disk0 bs=64k"
+            dd if=saved/disk/disk0_$serial_number.gz bs=64k | $ssh "gzip -d | dd of=/dev/disk0 bs=64k"
             echo_text "saved/disk/disk0_$serial_number.gz restored to device"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1182,7 +1182,7 @@ disk_utilities() {
             fi
             mkdir -p saved/disk
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+            serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
             if [ -s saved/disk/disk0s1s1_$serial_number.gz ]; then
                 echo_error "File exists, please rename or remove saved/disk/disk0s1s1_$serial_number.gz first"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1192,8 +1192,8 @@ disk_utilities() {
                 exit
             fi
             echo_text "Dumping /dev/disk0s1s1, this will take several minutes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/umount /mnt1 > /dev/null 2>&1 || true"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "dd if=/dev/disk0s1s1 bs=64k | gzip -1 -" | dd of=saved/disk/disk0s1s1_$serial_number.gz bs=64k
+            $ssh "/sbin/umount /mnt1 > /dev/null 2>&1 || true"
+            $ssh "dd if=/dev/disk0s1s1 bs=64k | gzip -1 -" | dd of=saved/disk/disk0s1s1_$serial_number.gz bs=64k
             echo_text "/dev/disk0s1s1 dumped as saved/disk/disk0s1s1_$serial_number.gz"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1209,7 +1209,7 @@ disk_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+            serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
             if [ ! -s saved/disk/disk0s1s1_$serial_number.gz ]; then
                 echo_error "saved/disk/disk0s1s1_$serial_number.gz not found"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1219,8 +1219,8 @@ disk_utilities() {
                 exit
             fi
             echo_text "Restoring /dev/disk0s1s1, this will take several minutes"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/umount /mnt1 > /dev/null 2>&1 || true"
-            dd if=saved/disk/disk0s1s1_$serial_number.gz bs=64k | "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "gzip -d | dd of=/dev/disk0s1s1 bs=64k"
+            $ssh "/sbin/umount /mnt1 > /dev/null 2>&1 || true"
+            dd if=saved/disk/disk0s1s1_$serial_number.gz bs=64k | $ssh "gzip -d | dd of=/dev/disk0s1s1 bs=64k"
             echo_text "saved/disk/disk0s1s1_$serial_number.gz restored to device"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1237,7 +1237,7 @@ disk_utilities() {
             fi
             mkdir -p saved/disk
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+            serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
             if [ -s saved/disk/disk0s1s2_$serial_number.gz ]; then
                 echo_error "File exists, please rename or remove saved/disk/disk0s1s2_$serial_number.gz first"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1247,8 +1247,8 @@ disk_utilities() {
                 exit
             fi
             echo_text "Dumping /dev/disk0s1s2, this will take a long time"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/umount /mnt2 > /dev/null 2>&1 || true"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "dd if=/dev/disk0s1s2 bs=64k | gzip -1 -" | dd of=saved/disk/disk0s1s2_$serial_number.gz bs=64k
+            $ssh "/sbin/umount /mnt2 > /dev/null 2>&1 || true"
+            $ssh "dd if=/dev/disk0s1s2 bs=64k | gzip -1 -" | dd of=saved/disk/disk0s1s2_$serial_number.gz bs=64k
             echo_text "/dev/disk0s1s2 dumped as saved/disk/disk0s1s2_$serial_number.gz"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1264,7 +1264,7 @@ disk_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            serial_number=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
+            serial_number=$($ssh "/usr/sbin/ioreg -l | grep IOPlatformSerialNumber | sed 's/.*IOPlatformSerialNumber\" = \"\(.*\)\"/\1/' | cut -d '\"' -f4")
             if [ ! -s saved/disk/disk0s1s2_$serial_number.gz ]; then
                 echo_error "saved/disk/disk0s1s2_$serial_number.gz not found"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1274,8 +1274,8 @@ disk_utilities() {
                 exit
             fi
             echo_text "Restoring /dev/disk0s1s2, this will take a long time"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/umount /mnt2 > /dev/null 2>&1 || true"
-            dd if=saved/disk/disk0s1s2_$serial_number.gz bs=64k | "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "gzip -d | dd of=/dev/disk0s1s2 bs=64k"
+            $ssh "/sbin/umount /mnt2 > /dev/null 2>&1 || true"
+            dd if=saved/disk/disk0s1s2_$serial_number.gz bs=64k | $ssh "gzip -d | dd of=/dev/disk0s1s2 bs=64k"
             echo_text "saved/disk/disk0s1s2_$serial_number.gz restored to device"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
@@ -1308,20 +1308,20 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            ramdisk_version=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "sw_vers -productVersion")
+            ramdisk_version=$($ssh "sw_vers -productVersion")
             ramdisk_major_version=${ramdisk_version%%.*}
             if [ "$ramdisk_major_version" -ge 16 ]; then
                 system_partition="/dev/disk1s1"
             else
                 system_partition="/dev/disk0s1s1"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_apfs "$system_partition" /mnt1 || true"
+            if ! $ssh "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
+                $ssh "/sbin/mount_apfs "$system_partition" /mnt1 || true"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/sbin/mount_hfs "$system_partition" /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
+            if ! $ssh "test -f /mnt1/System/Library/CoreServices/SystemVersion.plist"; then
+                $ssh "/sbin/mount_hfs "$system_partition" /mnt1 2>&1 | grep -v 'Could not create property for re-key environment check' || true"
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
+            $scp root@127.0.0.1:/mnt1/System/Library/CoreServices/SystemVersion.plist . || true
             if [ ! -s SystemVersion.plist ]; then
                 echo_error "Unable to mount system partition, cannot continue"
                 killall iproxy > /dev/null 2>&1 || true
@@ -1341,16 +1341,16 @@ miscellaneous_utilities() {
                 echo_error "Removing Setup.app is not supported on "$device_version" (up to 13.2.3 or 12.4.4)"; return
             else
                 echo_text "rm -rf /mnt1/Applications/Setup.app"
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "rm -rf /mnt1/Applications/Setup.app"
+                $ssh "rm -rf /mnt1/Applications/Setup.app"
                 if [ "$device_major_version" -ge 10 ]; then
                     echo_text "/usr/sbin/nvram oblit-inprogress=5"
-                    "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/nvram oblit-inprogress=5"
+                    $ssh "/usr/sbin/nvram oblit-inprogress=5"
                 fi
                 if [ "$device_major_version" -eq 11 ] && [ "$device_minor_version" -ge 3 ] || [ "$device_major_version" -gt 11 ]; then
-                    system_snapshot=$("$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/snaputil -l /mnt1")
+                    system_snapshot=$($ssh "/usr/bin/snaputil -l /mnt1")
                     if [ "$system_snapshot" != 'orig-fs' ]; then
                         echo_text "/usr/bin/snaputil -n "$system_snapshot" orig-fs /mnt1"
-                        "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no '/usr/bin/snaputil -n "$(/usr/bin/snaputil -l /mnt1)" orig-fs /mnt1'
+                        $ssh '/usr/bin/snaputil -n "$(/usr/bin/snaputil -l /mnt1)" orig-fs /mnt1'
                     fi
                 fi
             fi
@@ -1368,15 +1368,15 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+            if ! $ssh "test -e /mnt2/tmp"; then
+                $ssh "/usr/bin/mount_filesystems || true"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
+            if ! $ssh "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
+                $ssh "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -key com.apple.mobile.softwareupdated -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.OTATaskingAgent -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.softwareupdateservicesd -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.mobile.obliteration -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no resources/com.apple.MobileAsset.plist root@127.0.0.1:/mnt2/mobile/Library/Preferences
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/Preferences/com.apple.MobileAsset.plist"
+            $ssh "/usr/bin/plutil -key com.apple.mobile.softwareupdated -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.OTATaskingAgent -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.softwareupdateservicesd -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.mobile.obliteration -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
+            $scp resources/com.apple.MobileAsset.plist root@127.0.0.1:/mnt2/mobile/Library/Preferences
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/Preferences/com.apple.MobileAsset.plist"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1391,15 +1391,15 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+            if ! $ssh "test -e /mnt2/tmp"; then
+                $ssh "/usr/bin/mount_filesystems || true"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
+            if ! $ssh "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
+                $ssh "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -key com.apple.mobile.softwareupdated -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.OTATaskingAgent -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.softwareupdateservicesd -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no resources/com.apple.MobileAsset.plist root@127.0.0.1:/mnt2/mobile/Library/Preferences
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/Preferences/com.apple.MobileAsset.plist"
+            $ssh "/usr/bin/plutil -key com.apple.mobile.softwareupdated -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.OTATaskingAgent -true /mnt2/db/com.apple.xpc.launchd/disabled.plist; /usr/bin/plutil -key com.apple.softwareupdateservicesd -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
+            $scp resources/com.apple.MobileAsset.plist root@127.0.0.1:/mnt2/mobile/Library/Preferences
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/Preferences/com.apple.MobileAsset.plist"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1414,13 +1414,13 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+            if ! $ssh "test -e /mnt2/tmp"; then
+                $ssh "/usr/bin/mount_filesystems || true"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
+            if ! $ssh "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
+                $ssh "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -key com.apple.mobile.obliteration -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
+            $ssh "/usr/bin/plutil -key com.apple.mobile.obliteration -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1435,13 +1435,13 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+            if ! $ssh "test -e /mnt2/tmp"; then
+                $ssh "/usr/bin/mount_filesystems || true"
             fi
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
+            if ! $ssh "test -f /mnt2/db/com.apple.xpc.launchd/disabled.plist"; then
+                $ssh "/usr/bin/plutil -create /mnt2/db/com.apple.xpc.launchd/disabled.plist; sleep 1"
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/plutil -key com.apple.thermalmonitord -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
+            $ssh "/usr/bin/plutil -key com.apple.thermalmonitord -true /mnt2/db/com.apple.xpc.launchd/disabled.plist"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1456,11 +1456,11 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+            if ! $ssh "test -e /mnt2/tmp"; then
+                $ssh "/usr/bin/mount_filesystems || true"
             fi
             echo_text "rm -rf /mnt2/mobile/Library/Accounts"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "rm -rf /mnt2/mobile/Library/Accounts"
+            $ssh "rm -rf /mnt2/mobile/Library/Accounts"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1475,12 +1475,12 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            if ! "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2/tmp"; then
-                "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/bin/mount_filesystems || true"
+            if ! $ssh "test -e /mnt2/tmp"; then
+                $ssh "/usr/bin/mount_filesystems || true"
             fi
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine scp -p -P2222 -o StrictHostKeyChecking=no resources/com.apple.purplebuddy.plist root@127.0.0.1:/mnt2/mobile/Library/Preferences
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/Preferences/com.apple.purplebuddy.plist"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "ls -l /mnt2/mobile/Library/Preferences/com.apple.purplebuddy.plist"
+            $scp resources/com.apple.purplebuddy.plist root@127.0.0.1:/mnt2/mobile/Library/Preferences
+            $ssh "/usr/sbin/chown mobile:mobile /mnt2/mobile/Library/Preferences/com.apple.purplebuddy.plist"
+            $ssh "ls -l /mnt2/mobile/Library/Preferences/com.apple.purplebuddy.plist"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1495,7 +1495,7 @@ miscellaneous_utilities() {
                 sleep .1
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "date -s @$(date +%s)"
+            $ssh "date -s @$(date +%s)"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1511,7 +1511,7 @@ miscellaneous_utilities() {
             fi
             "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
             echo_text "/usr/sbin/nvram -c"
-            "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "/usr/sbin/nvram -c"
+            $ssh "/usr/sbin/nvram -c"
             killall iproxy > /dev/null 2>&1 || true
             if [ "$(uname)" = 'Linux' ]; then
                 sudo killall usbmuxd > /dev/null 2>&1 || true
@@ -1533,14 +1533,14 @@ main_menu() {
         sleep .1
     fi
     "$(uname)"/"$(uname -m)"/iproxy 2222 22 > /dev/null 2>&1 &
-    if "$(uname)"/"$(uname -m)"/sshpass -p alpine ssh root@127.0.0.1 -p2222 -o StrictHostKeyChecking=no "test -e /mnt2" > /dev/null 2>&1; then
+    if $ssh "test -e /mnt2" > /dev/null 2>&1; then
         device_mode=ramdisk
     fi
     killall iproxy > /dev/null 2>&1 || true
     if [ "$(uname)" = 'Linux' ]; then
         sudo killall usbmuxd > /dev/null 2>&1 || true
     fi
-    if [ "$device_mode" = 'ramdisk' ]; then
+    if [[ "$device_mode" == "ramdisk" ]] || [[ $1 == "menu" ]]; then
         echo_text "Device in SSH ramdisk mode"
         ramdisk_mode_menu
     else
@@ -1600,4 +1600,9 @@ main_menu() {
     done
 }
 
-main_menu
+ssh1="$(uname)"/"$(uname -m)/sshpass -p alpine ssh -F ./resources/ssh_config"
+scp1="$(uname)"/"$(uname -m)/sshpass -p alpine scp -F ./resources/ssh_config"
+ssh_port=2222
+ssh="$ssh1 -p $ssh_port root@127.0.0.1"
+scp="$scp1 -P $ssh_port"
+main_menu $@

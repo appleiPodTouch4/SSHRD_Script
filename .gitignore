@@ -5,3 +5,4 @@
 resources/sshtars/*.tar
 saved
 tmp
+commit.sh
